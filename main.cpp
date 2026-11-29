@@ -7,6 +7,7 @@ struct Item {
     char name[30];
     int  qty;
    };
+ 
    class StockException {
 public:
     char message[100];
@@ -14,6 +15,29 @@ public:
         strcpy(message,msg);
     }
 };
+ 
+class TransferStats{
+    static int success;
+    static int failed;
+    static int qty;
+public:
+    static void addSuccess(int q) {
+        success++;
+        qty += q;
+    }
+    static void addFailed() {
+        failed++;
+    }
+    static void print() {
+        cout << "\n--- Transfer Statistics ---\n";
+        cout << "Successful : " << success << endl;
+        cout << "Failed     : " << failed << endl;
+        cout << "Units moved: " << qty << endl;
+    }
+};
+int TransferStats::success = 0;
+int TransferStats::failed  = 0;
+int TransferStats::qty     = 0;
 class BranchB;  
 class BranchA {
     char branchName[30];
@@ -65,7 +89,7 @@ class BranchB {
     friend void transferstock(BranchA& from,BranchB& to,int code,int qty);
     friend void transferstock(BranchB& from, BranchA& to,int code, int qty);
 };
-
+ 
 void transferstock(BranchA& from,BranchB& to,int code,int qty) {
     int s=-1;
     for(int i=0;i<from.itemcount;i++){
@@ -93,12 +117,14 @@ void transferstock(BranchA& from,BranchB& to,int code,int qty) {
      }
      to.items[to.itemcount].code=code;
      strcpy(to.items[to.itemcount].name,from.items[s].name);
-     to.items[to.itemcount].qty=qty;
+     to.items[to.itemcount].qty=0;
+     d=to.itemcount;
         to.itemcount++;
     }
     from.items[s].qty-=qty;
     to.items[d].qty+=qty;
     cout<<"Stock transferred successfully\n";
+    TransferStats::addSuccess(qty);
 }
 void transferstock(BranchB& from, BranchA& to,int code, int qty) {
     int s=-1;
@@ -108,7 +134,8 @@ void transferstock(BranchB& from, BranchA& to,int code, int qty) {
             break;
         }
     }
-    if(s==-1) {        throw StockException("Item code not found in source branch");
+    if(s==-1) {  
+         throw StockException("Item code not found in source branch");
     }
     if(from.items[s].qty<qty) {
         throw StockException("Not enough stock in source branch");
@@ -126,40 +153,61 @@ void transferstock(BranchB& from, BranchA& to,int code, int qty) {
      }
      to.items[to.itemcount].code=code;
      strcpy(to.items[to.itemcount].name,from.items[s].name);
-     to.items[to.itemcount].qty=qty;
+     to.items[to.itemcount].qty=0;
+     d=to.itemcount;
         to.itemcount++;
     }
     from.items[s].qty-=qty;
     to.items[d].qty+=qty;
     cout<<"Stock transferred successfully\n";
+    TransferStats::addSuccess(qty);
 }
-
-int main() {
+ 
+ int main() {
     BranchA jaipur("Jaipur");
     BranchB Jodhpur("Jodhpur");
     jaipur.addItem(101, "Steel Rods", 500);
     jaipur.addItem(102, "Cement Bags", 300);
     Jodhpur.addItem(101, "Steel Rods", 1000);
-
-    transferstock(jaipur, Jodhpur, 101, 50);
-    transferstock(jaipur, Jodhpur, 102, 40);
-    transferstock(jaipur, Jodhpur, 103, 10); 
+ 
+    try {
+        transferstock(jaipur, Jodhpur, 101, 50);
+    } catch (const StockException& e) {
+        cout<<"Error: "<<e.message<<endl;
+        TransferStats::addFailed();
+    }
+    try {
+        transferstock(jaipur, Jodhpur, 102, 40);
+    } catch (const StockException& e) {
+        cout<< "Error: " << e.message <<endl;
+        TransferStats::addFailed();
+    }
+    try {
+        transferstock(jaipur, Jodhpur, 103, 10); 
+    } catch (const StockException& e) {
+        cout<< "Error: " << e.message <<endl;
+        TransferStats::addFailed();
+    }
     try {
         transferstock(jaipur, Jodhpur, 101, 600); 
     } catch (const StockException& e) {
-        cout << "Error: " << e.message << endl;
+        cout<< "Error: " << e.message <<endl;
+        TransferStats::addFailed();
     }
     try{
         transferstock(Jodhpur, jaipur, 101, 2000); 
     } catch (const StockException& e) {
-        cout << "Error: " << e.message << endl;
+        cout<<"Error: "<<e.message<<endl;
+        TransferStats::addFailed();
     }
     try{
         transferstock(Jodhpur, jaipur, 104, 10); 
     } catch (const StockException& e) {
-        cout << "Error: " << e.message << endl;
+        cout<<"Error: "<<e.message<<endl;
+        TransferStats::addFailed();
     }
     jaipur.display();
     Jodhpur.display();
+    TransferStats::print();
     return 0;
 }
